@@ -1,3 +1,7 @@
+-- Termux is Linux but can't run glibc/.NET binaries, so keep .NET-based
+-- tooling disabled there (the config is shared between all platforms).
+local is_termux = vim.env.PREFIX ~= nil and vim.env.PREFIX:find("com.termux", 1, true) ~= nil
+
 return {
   {
     "nvim-treesitter/nvim-treesitter",
@@ -43,6 +47,20 @@ return {
         },
 
         svelte = {},
+
+        -- nil_ls is a cargo package; only use it when cargo/nil is available
+        -- so mason doesn't repeatedly fail installing it.
+        nil_ls = {
+          enabled = vim.fn.executable("nil") == 1 or vim.fn.executable("cargo") == 1,
+        },
+
+        marksman = {
+          -- .NET binary: NixOS doesn't expose ICU and Termux can't run it at all.
+          enabled = not is_termux,
+          cmd_env = {
+            DOTNET_SYSTEM_GLOBALIZATION_INVARIANT = "1",
+          },
+        },
 
         -- omnisharp = {
         --   -- Explicitly tell lspconfig to use the dotnet-driven assembly runner
@@ -126,9 +144,8 @@ return {
   {
     "seblyng/roslyn.nvim",
     ft = "cs",
-    opts = {
-      config = {},
-    },
+    enabled = vim.fn.executable("dotnet") == 1,
+    opts = {},
   },
   {
     "mason-org/mason.nvim",
@@ -146,37 +163,42 @@ return {
   {
     "WhoIsSethDaniel/mason-tool-installer.nvim",
     config = function()
+      local ensure_installed = {
+        "bash-language-server",
+        "css-lsp",
+        "cpplint",
+        -- "cpptools",
+        "cssmodules-language-server",
+        -- "elixir-ls",
+        -- "emmet-language-server",
+        -- "emmet-ls",
+        "eslint-lsp",
+        -- "html-lsp",
+        "json-lsp",
+        "lua-language-server",
+        "pylsp",
+        -- "ruff",
+        -- "nextls",
+        -- "basedpyright",
+        "svelte-language-server",
+        "prettier",
+        "prisma-language-server",
+        "rust-analyzer",
+        "tailwindcss-language-server",
+        "typescript-language-server",
+        -- "nixfmt",
+        "statix",
+        "golangci-lint",
+      }
+
+      -- Roslyn is a .NET tool (and omnisharp is disabled), so only install it
+      -- where dotnet actually exists (NixOS/Linux, not Termux).
+      if vim.fn.executable("dotnet") == 1 then
+        table.insert(ensure_installed, "roslyn")
+      end
+
       require("mason-tool-installer").setup({
-        ensure_installed = {
-          "bash-language-server",
-          "css-lsp",
-          "cpplint",
-          -- "cpptools",
-          "cssmodules-language-server",
-          -- "elixir-ls",
-          -- "emmet-language-server",
-          -- "emmet-ls",
-          "eslint-lsp",
-          -- "html-lsp",
-          "json-lsp",
-          "lua-language-server",
-          "pylsp",
-          -- "ruff",
-          -- "nextls",
-          -- "basedpyright",
-          "svelte-language-server",
-          "prettier",
-          "prisma-language-server",
-          "rust-analyzer",
-          "svelte-language-server",
-          "tailwindcss-language-server",
-          "typescript-language-server",
-          "omnisharp",
-          -- "nixfmt",
-          "nixpkgs-fmt",
-          "rnix-lsp",
-          "golangci-lint",
-        },
+        ensure_installed = ensure_installed,
         auto_update = true,
       })
     end,
